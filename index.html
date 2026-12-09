@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单摆波实验</title>
+<meta name="claude:search" content="单摆波（Pendulum Wave）经典物理实验的交互式三维模拟。一排摆长精确设计的单摆同时释放，会依次形成行波、双列、三列和混沌图样，并在一个周期后重新对齐。可调摆数、周期、摆幅、视角，打开非线性大角度模式，查看相位环与摆长表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, precise and calm
+   IDEA a lab bench instrument: aluminium frame, orange pointer, engraved scale
+   PICTURE a large live 3D pendulum rig you can orbit, with a time scale beneath it
+   COLOUR/TYPE aluminium ground, black ink, orange #ff4f00 pointer, bobs on a warm-to-cool ramp; Geist
+   LAYOUT title row, rig full width, scale + controls under it, phase ring beside controls; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#0d0e10,#ececee);--mute:light-dark(#5b5f66,#9a9ea6);--line:light-dark(#c9cbd0,#33363b);--acc:#ff4f00;--stage:light-dark(#dfe1e4,#0e0f11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;font-weight:600}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px;margin-bottom:18px}
+.head p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.read{display:flex;gap:28px;font-variant-numeric:tabular-nums}
+.read b{display:block;font-size:30px;line-height:1;font-weight:600;white-space:nowrap}
+.read span{font-size:13px;color:var(--mute)}
+.stage{position:relative;height:clamp(340px,58vh,620px);background:var(--stage);border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:pan-y;cursor:grab}
+.stage:active{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;left:14px;top:12px;font-size:15px;font-weight:600;background:var(--panel);border:1px solid var(--line);padding:4px 10px;border-radius:4px}
+.tag i{font-style:normal;color:var(--acc)}
+.views{position:absolute;right:10px;top:10px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.hint{position:absolute;left:14px;bottom:10px;font-size:13px;color:var(--mute)}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.play{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;min-width:92px}
+.play:hover{border-color:var(--ink)}
+.scale{margin-top:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.ticks{position:relative;height:22px;font-size:13px;color:var(--mute)}
+.ticks button{position:absolute;top:0;transform:translateX(-50%);min-height:22px;padding:0 6px;font-size:13px;background:transparent;border:0;color:var(--mute)}
+.ticks button:hover{color:var(--acc)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--ink) var(--p,0%),var(--line) var(--p,0%));border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-progress{height:4px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--acc);border:3px solid var(--panel);margin-top:-8px;box-shadow:0 0 0 1px var(--line)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--acc);border:3px solid var(--panel)}
+.tl{display:flex;flex-direction:column}
+.tval{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;margin-top:18px}
+.ctrls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 28px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.ctrls label{display:block;font-size:14px;color:var(--mute)}
+.ctrls label b{float:right;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)!important;min-height:40px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.ring{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column}
+.ring .fig{position:relative;flex:1;min-height:200px}
+.ring .fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ring p{margin:6px 0 0;font-size:13px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.note.warn{color:var(--ink)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px}
+.f{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);padding:12px 16px;font-size:18px;margin:12px 0;overflow-x:auto;white-space:nowrap}
+.cols p{margin:0 0 12px;max-width:66ch}
+ol.pat{padding:0;margin:0;list-style:none;display:grid;gap:8px}
+ol.pat li{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:baseline;border-top:1px solid var(--line);padding-top:8px}
+ol.pat b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;max-height:430px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;color:var(--mute)}
+td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+@media(max-width:820px){.deck{grid-template-columns:minmax(0,1fr)}.ring .fig{min-height:220px}.cols{grid-template-columns:minmax(0,1fr);gap:24px}}
+@media(max-width:600px){.ctrls{grid-template-columns:minmax(0,1fr)}.read b{font-size:24px}.views button{min-height:34px;padding:0 8px;font-size:13px}.hint{display:none}table{font-size:13px}th,td{padding:5px 6px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="head">
+    <div><h1>单摆波实验</h1>
+    <p>一排摆长不同的单摆同时从同一角度释放。摆长经过精确计算，使它们在同一段时间 Γ 内分别摆动 K、K+1、K+2… 次，于是相位差逐渐拉开，呈现出行波、分列与混沌，最后在 Γ 时刻重新整齐对齐。</p></div>
+    <div class="read"><div><b id="rt">0.0 s</b><span>经过时间</span></div><div><b id="rc">0</b><span>第 1 号摆已摆次数</span></div></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="tag" id="tag">全部对齐</div>
+    <div class="views" id="views">
+      <button data-v="0" aria-pressed="true">斜视</button><button data-v="1">端视</button><button data-v="2">俯视</button><button data-v="3">正视</button>
+    </div>
+    <div class="hint">左右拖动可旋转视角</div>
+  </div>
+  <div class="scale">
+    <button class="play" id="play">暂停</button>
+    <div class="tl"><input type="range" id="tr" min="0" max="1000" value="0" aria-label="时间"><div class="ticks" id="ticks"></div></div>
+    <span class="tval" id="tv">0.0 / 60 s</span>
+  </div>
+  <div class="deck">
+    <div class="ctrls">
+      <div><label for="sN">摆的数量 N <b id="vN">15</b></label><input type="range" id="sN" min="6" max="24" value="15"></div>
+      <div><label for="sK">最长摆在 Γ 内摆动次数 K <b id="vK">51</b></label><input type="range" id="sK" min="20" max="70" value="51"></div>
+      <div><label for="sG">重现周期 Γ <b id="vG">60 s</b></label><input type="range" id="sG" min="20" max="120" step="5" value="60"></div>
+      <div><label for="sA">释放角 θ₀ <b id="vA">12°</b></label><input type="range" id="sA" min="3" max="60" value="12"></div>
+      <div><label for="sp">播放速度</label><select id="sp"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1× 真实时间</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
+      <div><label for="sD">空气阻尼 <b id="vD">0</b></label><input type="range" id="sD" min="0" max="10" value="0"></div>
+      <label class="chk"><input type="checkbox" id="nl"> 非线性（真实大角度运动，RK4 积分）</label>
+      <label class="chk"><input type="checkbox" id="wl" checked> 显示波形连线</label>
+      <p class="note" id="nlnote" style="grid-column:1/-1;margin:0">小角度近似下每个摆是精确的简谐运动 θ = θ₀ cos(2π f t)。</p>
+    </div>
+    <div class="ring">
+      <div class="fig"><canvas id="rc2"></canvas></div>
+      <p>相位环：每个点是一个摆在振动周期中的位置，内圈为最长摆。对齐时排成一条径线，分成 m 列时出现 m 条径线。</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>为什么会出现波</h2>
+    <p>单摆在小角度下的周期只取决于摆长：</p>
+    <div class="f">T = 2π √(L / g)</div>
+    <p>要让第 n 个摆（n = 0, 1, …, N−1）在 Γ 秒内恰好摆 K + n 次，它的周期必须是 T<sub>n</sub> = Γ / (K + n)，反解出摆长：</p>
+    <div class="f">L<sub>n</sub> = g · ( Γ / (2π (K + n)) )²</div>
+    <p>相邻两摆在时刻 t 的相位差是 Δφ = 2π t / Γ，对所有相邻对都相同。所以任意时刻，这排摆的偏角都是一条沿编号均匀变化的余弦曲线，看起来就像一列波。Δφ 随时间增大，波长从无穷大逐渐缩短，直到相位差超过 π，人眼开始“混叠”，看到的是越来越复杂的图样。</p>
+    <p id="nlexplain">打开非线性模式后，大角度下周期会变长约 T₀(1 + θ₀²/16)。因为所有摆的释放角相同，它们的周期按同一比例变长，图样仍会重现，只是推迟。阻尼则让摆幅逐渐衰减，但不改变节奏。</p>
+  </div>
+  <div>
+    <h2>关键时刻</h2>
+    <ol class="pat" id="pat"></ol>
+    <h2 style="margin-top:24px">摆长表</h2>
+    <div class="scroll"><table><thead><tr><th>编号</th><th>Γ 内次数</th><th>周期 T (s)</th><th>摆长 L (cm)</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <p class="note">g = 9.81 m/s²。默认参数 Γ = 60 s、K = 51 与哈佛自然科学演示中经典装置一致。</p>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const g=9.81, SP=0.032; // spacing between pendulums (m)
+let N=15,K=51,G=60,A=12*Math.PI/180,speed=1,damp=0,nonlin=false,wave=true;
+let t=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let L=[],W0=[],th=[],om=[],ts=0;
+let yaw=-0.6,pitch=0.38,tyaw=yaw,tpitch=pitch;
+const VIEWS=[[-0.6,0.38],[Math.PI/2-0.1,0.12],[0,1.45],[0,0.06]];
+const hue=n=>22+(N>1?n/(N-1):0)*200;
+const col=(n,l)=>`hsl(${hue(n)} 85% ${l}%)`;
+
+function build(){
+  L=[];W0=[];
+  for(let n=0;n<N;n++){const T=G/(K+n);L.push(g*(T/(2*Math.PI))**2);W0.push(2*Math.PI/T);}
+  resetSim();table();pattern();ticks();
+}
+function resetSim(){th=L.map(()=>A);om=L.map(()=>0);ts=0;}
+function deriv(n,a,w){return [w,-(W0[n]**2)*(nonlin?Math.sin(a):a)-damp*0.02*w];}
+function integrate(to){
+  if(to<ts){resetSim();}
+  const h=1/480;
+  while(ts<to-1e-9){
+    const d=Math.min(h,to-ts);
+    for(let n=0;n<N;n++){
+      const a=th[n],w=om[n];
+      const k1=deriv(n,a,w),k2=deriv(n,a+k1[0]*d/2,w+k1[1]*d/2),k3=deriv(n,a+k2[0]*d/2,w+k2[1]*d/2),k4=deriv(n,a+k3[0]*d,w+k3[1]*d);
+      th[n]=a+d/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);om[n]=w+d/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+    }
+    ts+=d;
+  }
+}
+const exact=()=>!nonlin&&damp===0;
+function state(){
+  if(exact()){for(let n=0;n<N;n++){th[n]=A*Math.cos(W0[n]*t);om[n]=-A*W0[n]*Math.sin(W0[n]*t);}ts=t;}
+  else integrate(t);
+}
+function period(){return nonlin?G*(1+A*A/16):G;}
+
+// ---------- 3D stage ----------
+const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage');
+let SW=0,SH=0,dpr=1;
+function size(c,el){const r=el.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);return [r.width,r.height];}
+const ro=new ResizeObserver(()=>{[SW,SH]=size(cv,stage);[RW,RH]=size(rc,rc.parentElement);draw();});
+function proj(x,y,z,f,D,ox,oy){
+  const ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pitch),sb=Math.sin(pitch);
+  const x1=x*ca+z*sa,z1=-x*sa+z*ca;
+  const y2=y*cb-z1*sb,z2=y*sb+z1*cb;
+  const dep=D-z2;return [ox+f*x1/dep,oy-f*y2/dep,dep];
+}
+function draw(){
+  if(!SW)return;
+  const cs=getComputedStyle(document.body),ink=cs.color,mute=getComputedStyle($('tag')).color;
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,SW,SH);
+  const span=SP*(N-1),Lmax=L[0],half=span/2,floor=-Lmax-0.07;
+  const cy=-Lmax*0.55; // vertical centre of scene
+  const D=1.6,fit=Math.min(SW*0.78/Math.max(span+0.12,0.3),SH*0.78/(Lmax+0.12));
+  const f=fit*D,ox=SW/2,oy=SH/2;
+  const P=(x,y,z)=>proj(x,y-cy,z,f,D,ox,oy);
+  const metal=dark?'#8d939c':'#3a3d42',metalHi=dark?'#c9ced5':'#7b8089';
+  // floor grid
+  cx.lineWidth=1;cx.strokeStyle=dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.08)';
+  const R=Math.max(half+0.08,0.3);
+  for(let i=-6;i<=6;i++){const z=i*R/6;let a=P(-R,floor,z),b=P(R,floor,z);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+    const x=i*R/6;a=P(x,floor,-R);b=P(x,floor,R);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();}
+  // bobs
+  const bobs=[];
+  for(let n=0;n<N;n++){
+    const x=-half+n*SP,y=-L[n]*Math.cos(th[n]),z=L[n]*Math.sin(th[n]);
+    bobs.push({n,x,y,z,b:P(x,y,z),p:P(x,0,0),s:P(x,floor,z)});
+  }
+  // shadows
+  for(const o of bobs){cx.fillStyle=dark?'rgba(0,0,0,.45)':'rgba(0,0,0,.14)';const r=0.011*f/o.s[2];cx.beginPath();cx.ellipse(o.s[0],o.s[1],r*1.3,r*0.5*Math.max(Math.abs(Math.sin(pitch)),.25)*2,0,0,7);cx.fill();}
+  // frame: posts + bar
+  const post=(x)=>{const a=P(x,0.02,0),b=P(x,floor,0);cx.strokeStyle=metal;cx.lineWidth=Math.max(3,0.008*f/a[2]);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+    const c1=P(x,floor,-0.06),c2=P(x,floor,0.06);cx.beginPath();cx.moveTo(c1[0],c1[1]);cx.lineTo(c2[0],c2[1]);cx.stroke();};
+  post(-half-0.04);post(half+0.04);
+  const b1=P(-half-0.05,0.015,0),b2=P(half+0.05,0.015,0);
+  cx.strokeStyle=metal;cx.lineWidth=Math.max(5,0.014*f/b1[2]);cx.lineCap='round';cx.beginPath();cx.moveTo(b1[0],b1[1]);cx.lineTo(b2[0],b2[1]);cx.stroke();
+  cx.strokeStyle=metalHi;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(b1[0],b1[1]-2);cx.lineTo(b2[0],b2[1]-2);cx.stroke();
+  // wave line
+  if(wave){cx.strokeStyle='#ff4f00';cx.globalAlpha=.55;cx.lineWidth=1.5;cx.beginPath();bobs.forEach((o,i)=>i?cx.lineTo(o.b[0],o.b[1]):cx.moveTo(o.b[0],o.b[1]));cx.stroke();cx.globalAlpha=1;}
+  // strings + bobs, far to near
+  const ord=[...bobs].sort((a,b)=>b.b[2]-a.b[2]);
+  for(const o of ord){
+    cx.strokeStyle=dark?'rgba(230,232,236,.55)':'rgba(20,22,26,.55)';cx.lineWidth=1;
+    cx.beginPath();cx.moveTo(o.p[0],o.p[1]);cx.lineTo(o.b[0],o.b[1]);cx.stroke();
+    const r=0.0125*f/o.b[2];
+    const gr=cx.createRadialGradient(o.b[0]-r*.35,o.b[1]-r*.4,r*.1,o.b[0],o.b[1],r);
+    gr.addColorStop(0,col(o.n,82));gr.addColorStop(.45,col(o.n,55));gr.addColorStop(1,col(o.n,28));
+    cx.fillStyle=gr;cx.beginPath();cx.arc(o.b[0],o.b[1],r,0,7);cx.fill();
+  }
+  drawRing(ink,mute,dark);
+}
+
+// ---------- phase ring ----------
+const rc=$('rc2'),rx=rc.getContext('2d');let RW=0,RH=0;
+function drawRing(ink,mute,dark){
+  if(!RW)return;rx.setTransform(dpr,0,0,dpr,0,0);rx.clearRect(0,0,RW,RH);
+  const c=[RW/2,RH/2],R=Math.min(RW,RH)/2-10;
+  rx.strokeStyle=dark?'rgba(255,255,255,.12)':'rgba(0,0,0,.12)';rx.lineWidth=1;
+  for(const k of[.35,1]){rx.beginPath();rx.arc(c[0],c[1],R*k,0,7);rx.stroke();}
+  rx.beginPath();rx.moveTo(c[0]+R*.3,c[1]);rx.lineTo(c[0]+R+6,c[1]);rx.strokeStyle='#ff4f00';rx.stroke();
+  for(let n=0;n<N;n++){
+    const ph=Math.atan2(-om[n]/W0[n],th[n]),r=R*(.35+.65*(N>1?n/(N-1):0));
+    const x=c[0]+r*Math.cos(ph),y=c[1]-r*Math.sin(ph);
+    rx.fillStyle=col(n,52);rx.beginPath();rx.arc(x,y,Math.max(3.5,R*.05),0,7);rx.fill();
+  }
+}
+
+// ---------- UI ----------
+const pats=[[0,'全部对齐，整排摆同步'],[1/12,'长波长的平滑行波'],[1/6,'六列交错'],[1/4,'四列交错'],[1/3,'三列交错'],[1/2,'两列互相反向摆动'],[2/3,'再次三列'],[3/4,'再次四列'],[1,'全部重新对齐']];
+function pattern(){
+  $('pat').innerHTML=pats.map(([fr,s])=>`<li><b><button data-fr="${fr}" style="min-height:32px;padding:0 8px">t = ${(fr*G).toFixed(fr*G%1?1:0)} s</button></b><span>${s}</span></li>`).join('');
+}
+function ticks(){
+  const ks=[0,1/4,1/3,1/2,2/3,3/4,1];const lab=['0','Γ/4','Γ/3','Γ/2','2Γ/3','3Γ/4','Γ'];
+  $('ticks').innerHTML=ks.map((k,i)=>`<button data-fr="${k}" style="left:${k*100}%">${lab[i]}</button>`).join('');
+}
+function table(){
+  $('tb').innerHTML=L.map((l,n)=>`<tr><td><i style="background:${col(n,52)}"></i>${n+1}</td><td>${K+n}</td><td>${(G/(K+n)).toFixed(4)}</td><td>${(l*100).toFixed(2)}</td></tr>`).join('');
+}
+function label(){
+  const P=period(),fr=((t%P)+P)%P/P;
+  const near=(a,b)=>Math.abs(a-b)<0.004;
+  if(near(fr,0)||near(fr,1))return '全部对齐';
+  for(let m=2;m<=8;m++){const k=Math.round(fr*m);if(k>0&&k<m&&near(fr,k/m)){const gc=(a,b)=>b?gc(b,a%b):a;if(gc(k,m)===1)return `分成 <i>${m}</i> 列`;}}
+  if(fr<0.06||fr>0.94)return '平滑行波';
+  return '相位持续拉开';
+}
+function ui(){
+  const P=period(),cyc=Math.floor(t/(2*Math.PI/W0[0])*(nonlin?1/(1+A*A/16):1)+1e-6);
+  $('rt').textContent=t.toFixed(1)+' s';$('rc').textContent=cyc;
+  $('tv').textContent=(t%P).toFixed(1)+' / '+(P%1?P.toFixed(1):P)+' s';
+  const tr=$('tr');tr.value=Math.round((t%P)/P*1000);tr.style.setProperty('--p',tr.value/10+'%');
+  $('tag').innerHTML=label();
+  for(const id of['sN','sK','sG','sA','sD']){const e=$(id);e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%');}
+}
+function seek(fr){t=fr*period();state();draw();ui();}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min((now-last)/1000,0.05);last=now;
+  yaw+=(tyaw-yaw)*.15;pitch+=(tpitch-pitch)*.15;
+  if(playing){t+=dt*speed;state();}
+  draw();ui();requestAnimationFrame(loop);
+}
+
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'暂停':'播放';last=performance.now();};
+$('play').textContent=playing?'暂停':'播放';
+$('tr').oninput=e=>{seek(e.target.value/1000);};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fr]');if(b){seek(+b.dataset.fr);if(b.closest('#pat'))stage.scrollIntoView({behavior:'smooth',block:'center'});}});
+$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;[tyaw,tpitch]=VIEWS[+b.dataset.v];for(const x of $('views').children)x.setAttribute('aria-pressed',x===b);};
+const bind=(id,fn)=>$(id).oninput=e=>{fn(+e.target.value);};
+bind('sN',v=>{N=v;$('vN').textContent=v;build();seek(0);});
+bind('sK',v=>{K=v;$('vK').textContent=v;build();seek(0);});
+bind('sG',v=>{G=v;$('vG').textContent=v+' s';build();seek(0);});
+bind('sA',v=>{A=v*Math.PI/180;$('vA').textContent=v+'°';resetSim();seek(0);note();});
+bind('sD',v=>{damp=v;$('vD').textContent=v;resetSim();seek(0);note();});
+$('sp').onchange=e=>speed=+e.target.value;
+$('nl').onchange=e=>{nonlin=e.target.checked;resetSim();seek(0);note();};
+$('wl').onchange=e=>wave=e.target.checked;
+function note(){
+  const d=A*180/Math.PI;
+  $('nlnote').textContent=nonlin?`非线性：θ″ = −(g/L) sin θ。θ₀ = ${d.toFixed(0)}° 时周期约变长 ${(A*A/16*100).toFixed(2)}%，图样在 ${(G*(1+A*A/16)).toFixed(1)} s 才重新对齐。`:(damp?'阻尼下数值积分 θ″ = −(g/L)θ − γθ′，摆幅逐渐衰减。':'小角度近似下每个摆是精确的简谐运动 θ = θ₀ cos(2π f t)。');
+  $('nlnote').className='note'+(nonlin?' warn':'');
+}
+// drag to orbit
+let drag=null;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag=[e.clientX,e.clientY,tyaw,tpitch];});
+addEventListener('pointermove',e=>{if(!drag)return;tyaw=drag[2]+(e.clientX-drag[0])*0.01;if(e.pointerType==='mouse')tpitch=Math.max(-0.1,Math.min(1.5,drag[3]+(e.clientY-drag[1])*0.006));for(const x of $('views').children)x.setAttribute('aria-pressed',false);});
+addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+
+build();state();ro.observe(stage);ro.observe(rc.parentElement);note();ui();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
